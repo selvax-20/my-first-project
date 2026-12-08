@@ -48,13 +48,13 @@ FinSight-AI/
 ### 1. Clone the repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/selvax-20/my-first-project.git
 ```
 
 ### 2. Open the project folder
 
 ```bash
-cd FinSight-AI
+cd my-first-project
 ```
 
 ### 3. Install dependencies
