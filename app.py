@@ -2,9 +2,16 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
+from supabase import create_client
 from datetime import date
 
 from ml_category import predict_category
+
+# Connect to Supabase
+url = st.secrets["supabase"]["url"]
+key = st.secrets["supabase"]["key"]
+
+supabase = create_client(url, key)
 
 from database import (
     initialize_database,
@@ -84,13 +91,13 @@ if submitted:
                 f"(Confidence: {confidence:.2f}%)"
             )
 
-        add_transaction(
-            transaction_date,
-            description.strip(),
-            category,
-            transaction_type,
-            amount
-        )
+        supabase.table("transactions").insert({
+            "date": str(transaction_date),
+            "description": description.strip(),
+            "category": category,
+            "type": transaction_type,
+            "amount": amount
+    }).execute()
 
         st.success("Transaction saved to database!")
         st.rerun()
