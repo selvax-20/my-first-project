@@ -55,15 +55,15 @@ if not st.session_state.access_token:
         if st.button("Create Account"):
 
             try:
-                response = auth_client.auth.sign_up(
-                    {
-                        "email": email,
-                        "password": password
-                    },
-                    options={
+
+                response = auth_client.auth.sign_up({
+                    "email": email,
+                    "password": password,
+                    "options": {
                         "email_redirect_to": "https://my-first-project-6rp6zwlqhctso2j5sjmpsx.streamlit.app"
                     }
-                )
+                })
+
 
                 st.success(
                     "Account created! Please verify your email, "
