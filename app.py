@@ -2,16 +2,10 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-from supabase import create_client
 from datetime import date
-
+from supabase import create_client
 from ml_category import predict_category
 
-# Connect to Supabase
-url = st.secrets["supabase"]["url"]
-key = st.secrets["supabase"]["key"]
-
-supabase = create_client(url, key)
 
 from database import (
     initialize_database,
@@ -25,6 +19,86 @@ st.set_page_config(
     page_icon="static/icon-192.png",
     layout="wide"
 )
+
+
+# Supabase authentication connection
+url = st.secrets["supabase"]["url"]
+key = st.secrets["supabase"]["key"]
+
+auth_client = create_client(url, key)
+
+# Initialize login session
+if "access_token" not in st.session_state:
+    st.session_state.access_token = None
+
+if "user_id" not in st.session_state:
+    st.session_state.user_id = None
+
+# Login and Signup
+if not st.session_state.access_token:
+
+    st.title("FinSight AI - User Account")
+
+    auth_mode = st.radio(
+        "Choose an option",
+        ["Login", "Sign Up"]
+    )
+
+    email = st.text_input("Email Address")
+    password = st.text_input(
+        "Password",
+        type="password"
+    )
+
+    if auth_mode == "Sign Up":
+
+        if st.button("Create Account"):
+
+            try:
+                response = auth_client.auth.sign_up({
+                    "email": email,
+                    "password": password
+                })
+
+                st.success(
+                    "Account created! Please verify your email, "
+                    "then log in."
+                )
+
+            except Exception as e:
+                st.error(f"Signup error: {e}")
+
+    else:
+
+        if st.button("Login"):
+
+            try:
+                response = auth_client.auth.sign_in_with_password({
+                    "email": email,
+                    "password": password
+                })
+
+                st.session_state.access_token = (
+                    response.session.access_token
+                )
+
+                st.session_state.user_id = response.user.id
+
+                st.success("Login successful!")
+                st.rerun()
+
+            except Exception as e:
+                st.error(f"Login error: {e}")
+
+    st.stop()
+
+# Logout
+if st.sidebar.button("Logout"):
+    auth_client.auth.sign_out()
+    st.session_state.access_token = None
+    st.session_state.user_id = None
+    st.rerun()
+
 
 # Initialize database
 initialize_database()
@@ -90,24 +164,32 @@ if submitted:
                 f"AI Prediction: {category} "
                 f"(Confidence: {confidence:.2f}%)"
             )
+        try:
+            add_transaction(
+                transaction_date,
+                description.strip(),
+                category,
+                transaction_type,
+                amount,
+                st.session_state.access_token,
+                st.session_state.user_id
+            )
 
-        supabase.table("transactions").insert({
-            "date": str(transaction_date),
-            "description": description.strip(),
-            "category": category,
-            "type": transaction_type,
-            "amount": amount
-    }).execute()
+            st.success("Transaction saved to Supabase!")
+            st.rerun()
 
-        st.success("Transaction saved to database!")
-        st.rerun()
+        except Exception as e:
+            st.error(f"Database error: {e}")
 
     else:
         st.error("Please enter a description.")
 
 
 # Retrieve transactions from database
-df = get_transactions()
+df = get_transactions(
+    st.session_state.access_token,
+    st.session_state.user_id
+)
 
 # Financial calculations
 income = df.loc[
@@ -173,7 +255,11 @@ if not df.empty:
     )
 
     if st.button("Delete Selected Transaction"):
-        delete_transaction(int(transaction_id))
+        delete_transaction(
+    int(transaction_id),
+    st.session_state.access_token,
+    st.session_state.user_id
+)
         st.success("Transaction deleted successfully!")
         st.rerun()
 
